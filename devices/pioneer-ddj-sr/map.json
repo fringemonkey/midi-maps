@@ -1,0 +1,3328 @@
+{
+ "$schema": "../../schema/device-map.schema.json",
+ "schema_version": 1,
+ "device": {
+  "manufacturer": "Pioneer DJ",
+  "model": "DDJ-SR",
+  "aliases": [
+   "Pioneer DDJ-SR",
+   "DDJ SR",
+   "DDJSR"
+  ],
+  "category": "DJ controller: 2-channel mixer, 4-deck control, built-in sound card",
+  "usb": {
+   "midi_class": "class-compliant (observed: worked on macOS with no driver installed; not something the logs record)",
+   "port_name": "PIONEER DDJ-SR (the name the listener opened; the logs don't record it)"
+  }
+ },
+ "provenance": {
+  "measured": "2026-12-02",
+  "units_measured": 1,
+  "host": "macOS, a mido (Python) listener: an earlier version of tools/capture.py with 0.1 s timestamps and no port name in its log",
+  "firmware": "not recorded",
+  "method": "Every control was operated by hand while a mido listener logged incoming MIDI. SHIFT was tested on most controls; the ones never moved with SHIFT held are listed under open questions. LED feedback was tested by sending messages back to the controller. Controls whose SHIFT message was not pressed on one side are marked verified: inferred.",
+  "captures": "captures/: the raw listener logs of everything the unit SENT, one line per message: '<seconds> <mido message>'. mido prints channels 0-15; map.json uses MIDI channels 1-16 (capture channel + 1). LED tests (messages sent TO the unit) are not in the logs."
+ },
+ "conventions": {
+  "channels": "1-16 (MIDI convention). Raw byte/mido channel = channel - 1.",
+  "button": "note_on velocity 127 on press, note_on velocity 0 on release. No note_off messages were ever sent.",
+  "absolute_14bit": "High-resolution pair: MSB on CC number, LSB on CC number + 32 (field lsb); value = MSB*128 + LSB. On this unit the LSB moves in steps of 16 (0, 16 ... 112, and 127 at full scale), so the real resolution is about 10 bits, not 14.",
+  "relative_offset64": "value - 64 = signed number of steps in this message: 65+ = clockwise (forward), 63- = counter-clockwise. One message can carry many steps (values 49-73 seen on the jogs).",
+  "relative_twos_complement": "1 = +1 (clockwise), 127 = -1 (counter-clockwise).",
+  "verified": "measured = seen in the raw captures, in the stated SHIFT state; observed = seen on the unit by eye (LED tests: messages sent to the device were not logged); inferred = from symmetry or a related control, not seen.",
+  "shift": "shift absent = not tested; shift: \"same\" = tested, sends the same message; only_with_shift = the message is only sent while SHIFT is held."
+ },
+ "channel_layout": {
+  "1": "left deck (deck 1) and left-strip EQ/trim/fader",
+  "2": "right deck (deck 2) and right-strip EQ/trim/fader",
+  "3": "DECK 3 button; also deck 3 strip values in the state dump",
+  "4": "DECK 4 button; also deck 4 strip values in the state dump",
+  "5": "FX unit 1 (left)",
+  "6": "FX unit 2 (right)",
+  "7": "mixer center: crossfader, filters, browser, LOAD, sampler volume, FX assign",
+  "8": "left performance pads",
+  "9": "right performance pads"
+ },
+ "behaviors": [
+  {
+   "topic": "deck_layers",
+   "text": "Pressing DECK 3 or DECK 4 does NOT move a strip to another MIDI channel. The left strip always sends on ch 1 and the right on ch 2; DECK 1-4 only send their own notes (ch 1-4, note 114). Software that wants 4-deck control must remember which deck each side is on (Serato does this in software)."
+  },
+  {
+   "topic": "pad_modes",
+   "text": "The pad-mode buttons (HOT CUE, ROLL, SLICER, SAMPLER) send their own notes. In testing, HOT CUE then pad 1 and ROLL then pad 1 sent the same message (ch 8 note 0): the meaning of each mode belongs to the software, giving 8 pads x 4 modes per side."
+  },
+  {
+   "topic": "pads",
+   "text": "Left pads send on ch 8, right pads on ch 9, from one of two note groups: 0-7 (SHIFT 8-15) or 48-55 (SHIFT 56-63). The 48-55 group was seen only on left pads 1-4 (notes 48-51, SHIFT 56-59); the rest of that group, on both sides, is inferred. The group appears to follow the controller's internal pad state. Decode either: pad = note % 8 + 1, shifted = note % 16 >= 8. Pads 1-4 are the top row, 5-8 the bottom row."
+  },
+  {
+   "topic": "pad_velocity",
+   "text": "Pad velocity is ALWAYS 127: all 163 pad presses in the logs are velocity 127, and none carries aftertouch, pressure or position. The test included rolls, quick taps, corners, sliding onto the next pad, SHIFT held and the VELOCITY button in several states (as noted during the session; the logs don't mark which press was which). Usable signals: press, release (hold time) and several pads at once."
+  },
+  {
+   "topic": "pad_leds",
+   "text": "Pad N lights via the pad channel (ch 8 left, ch 9 right), note 48 + (N - 1), velocity 127 on / 0 off, in every pad mode. Group 0-7 lights nothing, so there is one LED set independent of mode and the software owns the pad lights."
+  },
+  {
+   "topic": "shift",
+   "text": "SHIFT changes most buttons' MIDI in hardware, with no single offset (pads +8, SAMPLER 34 -> 111, PLAY 11 -> 71), so every shifted message is listed per control. Either SHIFT shifts both sides. BROWSE changes CC under SHIFT (64 -> 100) and the channel faders keep CC 19 but add CH FADER START notes. Most knobs were reported to keep their message under SHIFT, but the logs only show that for the channel faders and right LOW, so the rest are listed as not tested. SHIFT itself sends press and release, so software can give any control a SHIFT layer."
+  },
+  {
+   "topic": "button_leds",
+   "text": "Most lit buttons light when you send their own message back: velocity 127 = on, 0 = off. The pad-mode buttons, JOG MODE, DECK, AUTO/TAP and PAD PLUS did not light from their own message. LED results were observed on the unit; the messages sent to it were not logged."
+  },
+  {
+   "topic": "high_resolution",
+   "text": "Knobs and faders send an MSB on CC N and an LSB on CC N + 32. The LSB only takes the values 0, 16, 32 ... 112 (127 at full scale), so the effective resolution is about 10 bits: 8x finer than 7-bit, far coarser than true 14-bit."
+  },
+  {
+   "topic": "jogs",
+   "text": "Each jog has three sources: the edge (CC 33), the top plate (CC 34, sent while it is touched), both relative around 64, and a touch sensor on the top plate (note 54). Under SHIFT the edge sends CC 38, the top plate CC 31 and the touch sensor note 103. One message can carry several steps (value - 64)."
+  },
+  {
+   "topic": "no_midi",
+   "text": "MASTER LEVEL and HEADPHONES MIX send no MIDI: they are analog controls for the built-in sound card. KEY LOCK sent nothing on the measured unit either, but that is unconfirmed (see the KEY LOCK controls)."
+  },
+  {
+   "topic": "worn_units",
+   "text": "On a used unit some pots jitter or drift a few steps at rest (seen on the right channel fader and the FX 2 knobs). Give absolute controls a small dead zone and avoid binding an LSB alone."
+  },
+  {
+   "topic": "state_dump",
+   "text": "Three times in one capture (about 49 s apart) the controller sent 90 messages at once: the current value of every knob and fader for all four decks (ch 1-4), the FX knobs, all four filters (ch 7 CC 23-26), the crossfader and sampler volume, plus state notes 58/59/60/65 on ch 1-4. What triggered it was not recorded (DJ software usually requests a dump when it connects). It shows the controller keeps separate strip values for decks 3 and 4, even though moving a control after pressing DECK 3 or 4 still sends on ch 1/2. The dump-only messages are listed under other_messages."
+  }
+ ],
+ "controls": [
+  {
+   "id": "sampler_volume",
+   "section": "center",
+   "label": "SAMPLER VOLUME",
+   "midi": {
+    "kind": "cc",
+    "channel": 7,
+    "number": 3,
+    "encoding": "absolute_14bit",
+    "lsb": 35,
+    "verified": "measured"
+   },
+   "notes": [
+    "14-bit, on the mixer channel."
+   ]
+  },
+  {
+   "id": "master_level",
+   "section": "center",
+   "label": "MASTER LEVEL",
+   "midi": null,
+   "notes": [
+    "Analog: drives the built-in sound card's master output. Sends no MIDI."
+   ]
+  },
+  {
+   "id": "headphones_mix",
+   "section": "center",
+   "label": "HEADPHONES MIX",
+   "midi": null,
+   "notes": [
+    "Analog. Sends no MIDI."
+   ]
+  },
+  {
+   "id": "crossfader",
+   "section": "center",
+   "label": "CROSSFADER",
+   "midi": {
+    "kind": "cc",
+    "channel": 7,
+    "number": 31,
+    "encoding": "absolute_14bit",
+    "lsb": 63,
+    "verified": "measured"
+   },
+   "notes": [
+    "Has a center detent. At rest the crossfader read about 63 (MSB) in all three state dumps; the logs do not isolate the detent's exact value, so leave a dead zone around the middle."
+   ]
+  },
+  {
+   "id": "ch1_fader",
+   "section": "left strip",
+   "label": "CHANNEL FADER 1",
+   "midi": {
+    "kind": "cc",
+    "channel": 1,
+    "number": 19,
+    "encoding": "absolute_14bit",
+    "lsb": 51,
+    "verified": "measured"
+   },
+   "notes": [
+    "Under SHIFT it still sends CC 19 and ALSO sends CH FADER START notes: note 102 when it leaves the bottom, note 82 when it returns (see l_fader_start / l_fader_stop)."
+   ],
+   "shift": "same"
+  },
+  {
+   "id": "ch2_fader",
+   "section": "right strip",
+   "label": "CHANNEL FADER 2",
+   "midi": {
+    "kind": "cc",
+    "channel": 2,
+    "number": 19,
+    "encoding": "absolute_14bit",
+    "lsb": 51,
+    "verified": "measured"
+   },
+   "notes": [
+    "Under SHIFT it still sends CC 19 and ALSO sends CH FADER START notes: note 102 when it leaves the bottom, note 82 when it returns (see r_fader_start / r_fader_stop)."
+   ],
+   "shift": "same"
+  },
+  {
+   "id": "r_low",
+   "section": "right strip",
+   "label": "LOW",
+   "midi": {
+    "kind": "cc",
+    "channel": 2,
+    "number": 15,
+    "encoding": "absolute_14bit",
+    "lsb": 47,
+    "verified": "measured"
+   },
+   "shift": "same"
+  },
+  {
+   "id": "l_play",
+   "section": "left deck",
+   "label": "PLAY/PAUSE",
+   "shift_label": "STUTTER",
+   "midi": {
+    "kind": "note",
+    "channel": 1,
+    "number": 11,
+    "encoding": "button",
+    "verified": "measured"
+   },
+   "shift": {
+    "kind": "note",
+    "channel": 1,
+    "number": 71,
+    "encoding": "button",
+    "verified": "measured"
+   },
+   "led": {
+    "feedback": "own_message",
+    "on_velocity": 127,
+    "off_velocity": 0,
+    "verified": "observed"
+   }
+  },
+  {
+   "id": "r_play",
+   "section": "right deck",
+   "label": "PLAY/PAUSE",
+   "shift_label": "STUTTER",
+   "midi": {
+    "kind": "note",
+    "channel": 2,
+    "number": 11,
+    "encoding": "button",
+    "verified": "measured"
+   },
+   "shift": {
+    "kind": "note",
+    "channel": 2,
+    "number": 71,
+    "encoding": "button",
+    "verified": "measured"
+   },
+   "led": {
+    "feedback": "own_message",
+    "on_velocity": 127,
+    "off_velocity": 0,
+    "verified": "observed"
+   }
+  },
+  {
+   "id": "l_cue",
+   "section": "left deck",
+   "label": "CUE",
+   "midi": {
+    "kind": "note",
+    "channel": 1,
+    "number": 12,
+    "encoding": "button",
+    "verified": "measured"
+   },
+   "shift": {
+    "kind": "note",
+    "channel": 1,
+    "number": 72,
+    "encoding": "button",
+    "verified": "measured"
+   },
+   "led": {
+    "feedback": "own_message",
+    "on_velocity": 127,
+    "off_velocity": 0,
+    "verified": "observed"
+   }
+  },
+  {
+   "id": "r_cue",
+   "section": "right deck",
+   "label": "CUE",
+   "midi": {
+    "kind": "note",
+    "channel": 2,
+    "number": 12,
+    "encoding": "button",
+    "verified": "measured"
+   },
+   "shift": {
+    "kind": "note",
+    "channel": 2,
+    "number": 72,
+    "encoding": "button",
+    "verified": "measured"
+   },
+   "led": {
+    "feedback": "own_message",
+    "on_velocity": 127,
+    "off_velocity": 0,
+    "verified": "observed"
+   }
+  },
+  {
+   "id": "l_shift",
+   "section": "left deck",
+   "label": "SHIFT",
+   "midi": {
+    "kind": "note",
+    "channel": 1,
+    "number": 63,
+    "encoding": "button",
+    "verified": "measured"
+   },
+   "notes": [
+    "Sends press and release, so it works as a held modifier.",
+    "SHIFT is applied in hardware and is global: either SHIFT button shifts controls on both sides."
+   ]
+  },
+  {
+   "id": "l_sync",
+   "section": "left deck",
+   "label": "SYNC",
+   "shift_label": "SYNC OFF",
+   "midi": {
+    "kind": "note",
+    "channel": 1,
+    "number": 88,
+    "encoding": "button",
+    "verified": "measured"
+   },
+   "shift": {
+    "kind": "note",
+    "channel": 1,
+    "number": 92,
+    "encoding": "button",
+    "verified": "measured"
+   },
+   "led": {
+    "feedback": "own_message",
+    "on_velocity": 127,
+    "off_velocity": 0,
+    "verified": "observed"
+   }
+  },
+  {
+   "id": "l_jog_mode",
+   "section": "left deck",
+   "label": "JOG MODE (vinyl)",
+   "midi": {
+    "kind": "note",
+    "channel": 1,
+    "number": 23,
+    "encoding": "button",
+    "verified": "measured"
+   },
+   "led": {
+    "feedback": "none_found",
+    "note": "Did not light when its own message was sent back. May be hardware-driven or use another message."
+   },
+   "notes": [
+    "Also changes the wheel's feel in hardware.",
+    "Reported during mapping (right side): with SHIFT held it still sent note 23. That press is not in the logs, so its SHIFT state is listed as not tested."
+   ]
+  },
+  {
+   "id": "l_deck1",
+   "section": "left deck",
+   "label": "DECK 1",
+   "midi": {
+    "kind": "note",
+    "channel": 1,
+    "number": 114,
+    "encoding": "button",
+    "verified": "measured"
+   },
+   "shift": {
+    "kind": "note",
+    "channel": 1,
+    "number": 115,
+    "encoding": "button",
+    "verified": "inferred"
+   },
+   "notes": [
+    "SHIFT message inferred from the matching right-side control (not yet pressed on this side).",
+    "Does NOT move the left strip to another channel. The strip keeps sending on ch 1; the host must remember which deck each side is on."
+   ],
+   "led": {
+    "feedback": "none_found",
+    "note": "Did not light when its own message was sent back. May be hardware-driven or use another message."
+   }
+  },
+  {
+   "id": "l_deck3",
+   "section": "left deck",
+   "label": "DECK 3",
+   "midi": {
+    "kind": "note",
+    "channel": 3,
+    "number": 114,
+    "encoding": "button",
+    "verified": "measured"
+   },
+   "shift": {
+    "kind": "note",
+    "channel": 3,
+    "number": 115,
+    "encoding": "button",
+    "verified": "inferred"
+   },
+   "notes": [
+    "SHIFT message inferred from the matching right-side control (not yet pressed on this side).",
+    "Sent on ch 3, but the left strip's controls stay on ch 1 after pressing it."
+   ],
+   "led": {
+    "feedback": "none_found",
+    "note": "Did not light when its own message was sent back. May be hardware-driven or use another message."
+   }
+  },
+  {
+   "id": "l_slip",
+   "section": "left deck",
+   "label": "SLIP",
+   "midi": {
+    "kind": "note",
+    "channel": 1,
+    "number": 64,
+    "encoding": "button",
+    "verified": "measured"
+   },
+   "led": {
+    "feedback": "own_message",
+    "on_velocity": 127,
+    "off_velocity": 0,
+    "verified": "observed"
+   }
+  },
+  {
+   "id": "l_tempo",
+   "section": "left deck",
+   "label": "TEMPO fader",
+   "midi": {
+    "kind": "cc",
+    "channel": 1,
+    "number": 0,
+    "encoding": "absolute_14bit",
+    "lsb": 32,
+    "verified": "measured"
+   },
+   "notes": [
+    "14-bit. Direction: see open questions."
+   ]
+  },
+  {
+   "id": "l_key_lock",
+   "section": "left deck",
+   "label": "KEY LOCK",
+   "midi": null,
+   "notes": [
+    "No MIDI was seen from KEY LOCK on the measured unit, with or without SHIFT. Mixxx's mapping for the sibling DDJ-SX (mixxxdj/mixxx, res/controllers/Pioneer DDJ-SX.midi.xml, main branch, checked 2026-12-02) uses note 26 (SHIFT: note 96) for KEY LOCK, so this may be a faulty switch on this unit rather than a design fact. See open questions."
+   ]
+  },
+  {
+   "id": "l_auto_tap",
+   "section": "left deck",
+   "label": "AUTO / TAP",
+   "midi": {
+    "kind": "note",
+    "channel": 1,
+    "number": 117,
+    "encoding": "button",
+    "verified": "measured"
+   },
+   "shift": {
+    "kind": "note",
+    "channel": 1,
+    "number": 118,
+    "encoding": "button",
+    "verified": "inferred"
+   },
+   "notes": [
+    "SHIFT message inferred from the matching right-side control (not yet pressed on this side)."
+   ],
+   "led": {
+    "feedback": "none_found",
+    "note": "Did not light when its own message was sent back. May be hardware-driven or use another message."
+   }
+  },
+  {
+   "id": "l_pad_plus",
+   "section": "left deck",
+   "label": "PAD PLUS (ON)",
+   "midi": {
+    "kind": "note",
+    "channel": 1,
+    "number": 119,
+    "encoding": "button",
+    "verified": "measured"
+   },
+   "shift": {
+    "kind": "note",
+    "channel": 1,
+    "number": 120,
+    "encoding": "button",
+    "verified": "inferred"
+   },
+   "notes": [
+    "SHIFT message inferred from the matching right-side control (not yet pressed on this side)."
+   ],
+   "led": {
+    "feedback": "none_found",
+    "note": "Did not light when its own message was sent back. May be hardware-driven or use another message."
+   }
+  },
+  {
+   "id": "l_jog_edge",
+   "section": "left deck",
+   "label": "JOG edge",
+   "midi": {
+    "kind": "cc",
+    "channel": 1,
+    "number": 33,
+    "encoding": "relative_offset64",
+    "verified": "measured"
+   },
+   "shift": {
+    "kind": "cc",
+    "channel": 1,
+    "number": 38,
+    "encoding": "relative_offset64",
+    "verified": "measured"
+   },
+   "notes": [
+    "Relative, centered on 64: above 64 = clockwise, below = counter-clockwise; value - 64 is the number of steps in that message.",
+    "Under SHIFT the edge sends CC 38 (the top plate sends CC 31). Mixxx's mapping for the sibling DDJ-SX (mixxxdj/mixxx, res/controllers/Pioneer DDJ-SX.midi.xml, main branch, checked 2026-12-02) uses the same four CCs (33/34, and 38/31 with SHIFT), and also maps a CC 35 platter message not seen on this unit.",
+    "A hard spin produced up to about 330 messages and about 3,000 steps per second."
+   ]
+  },
+  {
+   "id": "l_jog_top",
+   "section": "left deck",
+   "label": "JOG top plate",
+   "midi": {
+    "kind": "cc",
+    "channel": 1,
+    "number": 34,
+    "encoding": "relative_offset64",
+    "verified": "measured"
+   },
+   "shift": {
+    "kind": "cc",
+    "channel": 1,
+    "number": 31,
+    "encoding": "relative_offset64",
+    "verified": "measured"
+   },
+   "notes": [
+    "Sent while the top plate is touched (all but 12 of about 29,000 messages arrived with the touch note on; the rest are likely ordering at 0.1 s resolution). Under SHIFT it sends CC 31 (the edge sends CC 38)."
+   ]
+  },
+  {
+   "id": "l_jog_touch",
+   "section": "left deck",
+   "label": "JOG touch sensor",
+   "midi": {
+    "kind": "note",
+    "channel": 1,
+    "number": 54,
+    "encoding": "button",
+    "verified": "measured"
+   },
+   "shift": {
+    "kind": "note",
+    "channel": 1,
+    "number": 103,
+    "encoding": "button",
+    "verified": "measured"
+   },
+   "notes": [
+    "Capacitive touch on the top plate: press when touched, release when let go."
+   ]
+  },
+  {
+   "id": "r_jog_edge",
+   "section": "right deck",
+   "label": "JOG edge",
+   "midi": {
+    "kind": "cc",
+    "channel": 2,
+    "number": 33,
+    "encoding": "relative_offset64",
+    "verified": "measured"
+   },
+   "shift": {
+    "kind": "cc",
+    "channel": 2,
+    "number": 38,
+    "encoding": "relative_offset64",
+    "verified": "measured"
+   },
+   "notes": [
+    "Relative, centered on 64: above 64 = clockwise, below = counter-clockwise; value - 64 is the number of steps in that message.",
+    "Under SHIFT the edge sends CC 38 (the top plate sends CC 31). Mixxx's mapping for the sibling DDJ-SX (mixxxdj/mixxx, res/controllers/Pioneer DDJ-SX.midi.xml, main branch, checked 2026-12-02) uses the same four CCs (33/34, and 38/31 with SHIFT), and also maps a CC 35 platter message not seen on this unit."
+   ]
+  },
+  {
+   "id": "r_jog_top",
+   "section": "right deck",
+   "label": "JOG top plate",
+   "midi": {
+    "kind": "cc",
+    "channel": 2,
+    "number": 34,
+    "encoding": "relative_offset64",
+    "verified": "measured"
+   },
+   "shift": {
+    "kind": "cc",
+    "channel": 2,
+    "number": 31,
+    "encoding": "relative_offset64",
+    "verified": "measured"
+   },
+   "notes": [
+    "Sent while the top plate is touched. Under SHIFT it sends CC 31 (the edge sends CC 38)."
+   ]
+  },
+  {
+   "id": "r_jog_touch",
+   "section": "right deck",
+   "label": "JOG touch sensor",
+   "midi": {
+    "kind": "note",
+    "channel": 2,
+    "number": 54,
+    "encoding": "button",
+    "verified": "measured"
+   },
+   "shift": {
+    "kind": "note",
+    "channel": 2,
+    "number": 103,
+    "encoding": "button",
+    "verified": "measured"
+   },
+   "notes": [
+    "Capacitive touch on the top plate: press when touched, release when let go."
+   ]
+  },
+  {
+   "id": "fx1_knob1",
+   "section": "FX 1 (left)",
+   "label": "FX knob 1",
+   "midi": {
+    "kind": "cc",
+    "channel": 5,
+    "number": 2,
+    "encoding": "absolute_14bit",
+    "lsb": 34,
+    "verified": "measured"
+   }
+  },
+  {
+   "id": "fx1_knob2",
+   "section": "FX 1 (left)",
+   "label": "FX knob 2",
+   "midi": {
+    "kind": "cc",
+    "channel": 5,
+    "number": 4,
+    "encoding": "absolute_14bit",
+    "lsb": 36,
+    "verified": "measured"
+   }
+  },
+  {
+   "id": "fx1_knob3",
+   "section": "FX 1 (left)",
+   "label": "FX knob 3",
+   "midi": {
+    "kind": "cc",
+    "channel": 5,
+    "number": 6,
+    "encoding": "absolute_14bit",
+    "lsb": 38,
+    "verified": "measured"
+   }
+  },
+  {
+   "id": "fx1_beats",
+   "section": "FX 1 (left)",
+   "label": "BEATS",
+   "midi": {
+    "kind": "cc",
+    "channel": 5,
+    "number": 0,
+    "encoding": "absolute_14bit",
+    "lsb": 32,
+    "verified": "measured"
+   }
+  },
+  {
+   "id": "fx1_btn1",
+   "section": "FX 1 (left)",
+   "label": "FX ON 1",
+   "shift_label": "FX SELECT 1",
+   "midi": {
+    "kind": "note",
+    "channel": 5,
+    "number": 71,
+    "encoding": "button",
+    "verified": "measured"
+   },
+   "shift": {
+    "kind": "note",
+    "channel": 5,
+    "number": 99,
+    "encoding": "button",
+    "verified": "measured"
+   },
+   "led": {
+    "feedback": "own_message",
+    "on_velocity": 127,
+    "off_velocity": 0,
+    "verified": "observed"
+   }
+  },
+  {
+   "id": "fx1_btn2",
+   "section": "FX 1 (left)",
+   "label": "FX ON 2",
+   "shift_label": "FX SELECT 2",
+   "midi": {
+    "kind": "note",
+    "channel": 5,
+    "number": 72,
+    "encoding": "button",
+    "verified": "measured"
+   },
+   "shift": {
+    "kind": "note",
+    "channel": 5,
+    "number": 100,
+    "encoding": "button",
+    "verified": "measured"
+   },
+   "led": {
+    "feedback": "own_message",
+    "on_velocity": 127,
+    "off_velocity": 0,
+    "verified": "observed"
+   }
+  },
+  {
+   "id": "fx1_btn3",
+   "section": "FX 1 (left)",
+   "label": "FX ON 3",
+   "shift_label": "FX SELECT 3",
+   "midi": {
+    "kind": "note",
+    "channel": 5,
+    "number": 73,
+    "encoding": "button",
+    "verified": "measured"
+   },
+   "shift": {
+    "kind": "note",
+    "channel": 5,
+    "number": 101,
+    "encoding": "button",
+    "verified": "measured"
+   },
+   "led": {
+    "feedback": "own_message",
+    "on_velocity": 127,
+    "off_velocity": 0,
+    "verified": "observed"
+   }
+  },
+  {
+   "id": "fx1_btn4",
+   "section": "FX 1 (left)",
+   "label": "TAP / FX MODE",
+   "shift_label": "FX MODE",
+   "midi": {
+    "kind": "note",
+    "channel": 5,
+    "number": 74,
+    "encoding": "button",
+    "verified": "measured"
+   },
+   "shift": {
+    "kind": "note",
+    "channel": 5,
+    "number": 102,
+    "encoding": "button",
+    "verified": "measured"
+   },
+   "led": {
+    "feedback": "own_message",
+    "on_velocity": 127,
+    "off_velocity": 0,
+    "verified": "observed"
+   }
+  },
+  {
+   "id": "fx2_knob1",
+   "section": "FX 2 (right)",
+   "label": "FX knob 1",
+   "midi": {
+    "kind": "cc",
+    "channel": 6,
+    "number": 2,
+    "encoding": "absolute_14bit",
+    "lsb": 34,
+    "verified": "measured"
+   }
+  },
+  {
+   "id": "fx2_knob2",
+   "section": "FX 2 (right)",
+   "label": "FX knob 2",
+   "midi": {
+    "kind": "cc",
+    "channel": 6,
+    "number": 4,
+    "encoding": "absolute_14bit",
+    "lsb": 36,
+    "verified": "measured"
+   }
+  },
+  {
+   "id": "fx2_knob3",
+   "section": "FX 2 (right)",
+   "label": "FX knob 3",
+   "midi": {
+    "kind": "cc",
+    "channel": 6,
+    "number": 6,
+    "encoding": "absolute_14bit",
+    "lsb": 38,
+    "verified": "measured"
+   }
+  },
+  {
+   "id": "fx2_beats",
+   "section": "FX 2 (right)",
+   "label": "BEATS",
+   "midi": {
+    "kind": "cc",
+    "channel": 6,
+    "number": 0,
+    "encoding": "absolute_14bit",
+    "lsb": 32,
+    "verified": "measured"
+   }
+  },
+  {
+   "id": "fx_assign_1",
+   "section": "left strip",
+   "label": "FX1 ASSIGN",
+   "midi": {
+    "kind": "note",
+    "channel": 7,
+    "number": 76,
+    "encoding": "button",
+    "verified": "measured"
+   },
+   "shift": {
+    "kind": "note",
+    "channel": 7,
+    "number": 112,
+    "encoding": "button",
+    "verified": "measured"
+   },
+   "led": {
+    "feedback": "own_message",
+    "on_velocity": 127,
+    "off_velocity": 0,
+    "verified": "observed"
+   }
+  },
+  {
+   "id": "fx_assign_2",
+   "section": "left strip",
+   "label": "FX2 ASSIGN",
+   "midi": {
+    "kind": "note",
+    "channel": 7,
+    "number": 80,
+    "encoding": "button",
+    "verified": "measured"
+   },
+   "shift": {
+    "kind": "note",
+    "channel": 7,
+    "number": 84,
+    "encoding": "button",
+    "verified": "measured"
+   },
+   "led": {
+    "feedback": "own_message",
+    "on_velocity": 127,
+    "off_velocity": 0,
+    "verified": "observed"
+   }
+  },
+  {
+   "id": "l_trim",
+   "section": "left strip",
+   "label": "TRIM",
+   "midi": {
+    "kind": "cc",
+    "channel": 1,
+    "number": 4,
+    "encoding": "absolute_14bit",
+    "lsb": 36,
+    "verified": "measured"
+   }
+  },
+  {
+   "id": "l_hi",
+   "section": "left strip",
+   "label": "HI",
+   "midi": {
+    "kind": "cc",
+    "channel": 1,
+    "number": 7,
+    "encoding": "absolute_14bit",
+    "lsb": 39,
+    "verified": "measured"
+   }
+  },
+  {
+   "id": "l_mid",
+   "section": "left strip",
+   "label": "MID",
+   "midi": {
+    "kind": "cc",
+    "channel": 1,
+    "number": 11,
+    "encoding": "absolute_14bit",
+    "lsb": 43,
+    "verified": "measured"
+   }
+  },
+  {
+   "id": "l_low",
+   "section": "left strip",
+   "label": "LOW",
+   "midi": {
+    "kind": "cc",
+    "channel": 1,
+    "number": 15,
+    "encoding": "absolute_14bit",
+    "lsb": 47,
+    "verified": "measured"
+   }
+  },
+  {
+   "id": "l_filter",
+   "section": "left strip",
+   "label": "FILTER (LPF <-> HPF)",
+   "midi": {
+    "kind": "cc",
+    "channel": 7,
+    "number": 23,
+    "encoding": "absolute_14bit",
+    "lsb": 55,
+    "verified": "measured"
+   },
+   "notes": [
+    "On the mixer channel (7), not the deck channel. The center click sends ch 7 note 116 (see l_filter_click)."
+   ]
+  },
+  {
+   "id": "l_hp_cue",
+   "section": "left strip",
+   "label": "headphone CUE",
+   "shift_label": "TAP",
+   "midi": {
+    "kind": "note",
+    "channel": 1,
+    "number": 84,
+    "encoding": "button",
+    "verified": "measured"
+   },
+   "shift": {
+    "kind": "note",
+    "channel": 1,
+    "number": 104,
+    "encoding": "button",
+    "verified": "measured"
+   },
+   "led": {
+    "feedback": "own_message",
+    "on_velocity": 127,
+    "off_velocity": 0,
+    "verified": "observed"
+   }
+  },
+  {
+   "id": "load_left",
+   "section": "center top",
+   "label": "LOAD (left)",
+   "midi": {
+    "kind": "note",
+    "channel": 7,
+    "number": 70,
+    "encoding": "button",
+    "verified": "measured"
+   },
+   "shift": {
+    "kind": "note",
+    "channel": 7,
+    "number": 88,
+    "encoding": "button",
+    "verified": "measured"
+   },
+   "led": {
+    "feedback": "own_message",
+    "on_velocity": 127,
+    "off_velocity": 0,
+    "verified": "observed"
+   },
+   "notes": [
+    "Its LED is lit red at idle by default."
+   ]
+  },
+  {
+   "id": "browse_turn",
+   "section": "center top",
+   "label": "BROWSE (turn)",
+   "midi": {
+    "kind": "cc",
+    "channel": 7,
+    "number": 64,
+    "encoding": "relative_twos_complement",
+    "verified": "measured"
+   },
+   "shift": {
+    "kind": "cc",
+    "channel": 7,
+    "number": 100,
+    "encoding": "relative_twos_complement",
+    "verified": "measured"
+   },
+   "notes": [
+    "Relative, two's complement: 1 = one click clockwise, 127 = one click counter-clockwise. SHIFT changes the CC to 100."
+   ]
+  },
+  {
+   "id": "browse_press",
+   "section": "center top",
+   "label": "BROWSE (press)",
+   "midi": {
+    "kind": "note",
+    "channel": 7,
+    "number": 65,
+    "encoding": "button",
+    "verified": "measured"
+   }
+  },
+  {
+   "id": "load_right",
+   "section": "center top",
+   "label": "LOAD (right)",
+   "midi": {
+    "kind": "note",
+    "channel": 7,
+    "number": 71,
+    "encoding": "button",
+    "verified": "measured"
+   },
+   "shift": {
+    "kind": "note",
+    "channel": 7,
+    "number": 89,
+    "encoding": "button",
+    "verified": "measured"
+   },
+   "led": {
+    "feedback": "own_message",
+    "on_velocity": 127,
+    "off_velocity": 0,
+    "verified": "observed"
+   },
+   "notes": [
+    "Its LED is lit red at idle by default."
+   ]
+  },
+  {
+   "id": "back",
+   "section": "center top",
+   "label": "BACK",
+   "midi": {
+    "kind": "note",
+    "channel": 7,
+    "number": 101,
+    "encoding": "button",
+    "verified": "measured"
+   },
+   "shift": {
+    "kind": "note",
+    "channel": 7,
+    "number": 102,
+    "encoding": "button",
+    "verified": "measured"
+   }
+  },
+  {
+   "id": "load_prepare",
+   "section": "center top",
+   "label": "LOAD PREPARE",
+   "midi": {
+    "kind": "note",
+    "channel": 7,
+    "number": 103,
+    "encoding": "button",
+    "verified": "measured"
+   },
+   "shift": {
+    "kind": "note",
+    "channel": 7,
+    "number": 104,
+    "encoding": "button",
+    "verified": "measured"
+   }
+  },
+  {
+   "id": "r_trim",
+   "section": "right strip",
+   "label": "TRIM",
+   "midi": {
+    "kind": "cc",
+    "channel": 2,
+    "number": 4,
+    "encoding": "absolute_14bit",
+    "lsb": 36,
+    "verified": "measured"
+   }
+  },
+  {
+   "id": "r_hi",
+   "section": "right strip",
+   "label": "HI",
+   "midi": {
+    "kind": "cc",
+    "channel": 2,
+    "number": 7,
+    "encoding": "absolute_14bit",
+    "lsb": 39,
+    "verified": "measured"
+   }
+  },
+  {
+   "id": "r_mid",
+   "section": "right strip",
+   "label": "MID",
+   "midi": {
+    "kind": "cc",
+    "channel": 2,
+    "number": 11,
+    "encoding": "absolute_14bit",
+    "lsb": 43,
+    "verified": "measured"
+   }
+  },
+  {
+   "id": "r_filter",
+   "section": "right strip",
+   "label": "FILTER (LPF <-> HPF)",
+   "midi": {
+    "kind": "cc",
+    "channel": 7,
+    "number": 24,
+    "encoding": "absolute_14bit",
+    "lsb": 56,
+    "verified": "measured"
+   },
+   "notes": [
+    "On the mixer channel (7), not the deck channel. The center click sends ch 7 note 117 (see r_filter_click)."
+   ]
+  },
+  {
+   "id": "r_hp_cue",
+   "section": "right strip",
+   "label": "headphone CUE",
+   "midi": {
+    "kind": "note",
+    "channel": 2,
+    "number": 84,
+    "encoding": "button",
+    "verified": "measured"
+   },
+   "led": {
+    "feedback": "own_message",
+    "on_velocity": 127,
+    "off_velocity": 0,
+    "verified": "observed"
+   }
+  },
+  {
+   "id": "l_mode_hotcue",
+   "section": "left pads",
+   "label": "HOT CUE",
+   "shift_label": "CUE ROLL",
+   "midi": {
+    "kind": "note",
+    "channel": 1,
+    "number": 27,
+    "encoding": "button",
+    "verified": "measured"
+   },
+   "shift": {
+    "kind": "note",
+    "channel": 1,
+    "number": 105,
+    "encoding": "button",
+    "verified": "measured"
+   },
+   "led": {
+    "feedback": "none_found",
+    "note": "Did not light when its own message was sent back. May be hardware-driven or use another message."
+   }
+  },
+  {
+   "id": "l_mode_roll",
+   "section": "left pads",
+   "label": "ROLL",
+   "shift_label": "TRANS",
+   "midi": {
+    "kind": "note",
+    "channel": 1,
+    "number": 30,
+    "encoding": "button",
+    "verified": "measured"
+   },
+   "shift": {
+    "kind": "note",
+    "channel": 1,
+    "number": 107,
+    "encoding": "button",
+    "verified": "measured"
+   },
+   "led": {
+    "feedback": "none_found",
+    "note": "Did not light when its own message was sent back. May be hardware-driven or use another message."
+   }
+  },
+  {
+   "id": "l_mode_slicer",
+   "section": "left pads",
+   "label": "SLICER",
+   "shift_label": "COMBO FX",
+   "midi": {
+    "kind": "note",
+    "channel": 1,
+    "number": 32,
+    "encoding": "button",
+    "verified": "measured"
+   },
+   "shift": {
+    "kind": "note",
+    "channel": 1,
+    "number": 109,
+    "encoding": "button",
+    "verified": "measured"
+   },
+   "led": {
+    "feedback": "none_found",
+    "note": "Did not light when its own message was sent back. May be hardware-driven or use another message."
+   }
+  },
+  {
+   "id": "l_mode_sampler",
+   "section": "left pads",
+   "label": "SAMPLER",
+   "shift_label": "SAMPLER ROLL / VELOCITY",
+   "midi": {
+    "kind": "note",
+    "channel": 1,
+    "number": 34,
+    "encoding": "button",
+    "verified": "measured"
+   },
+   "shift": {
+    "kind": "note",
+    "channel": 1,
+    "number": 111,
+    "encoding": "button",
+    "verified": "measured"
+   },
+   "led": {
+    "feedback": "none_found",
+    "note": "Did not light when its own message was sent back. May be hardware-driven or use another message."
+   },
+   "notes": [
+    "SHIFT label on the panel: SAMPLER ROLL / VELOCITY. Pressing it does not make the pads velocity-sensitive (pads always send 127)."
+   ]
+  },
+  {
+   "id": "l_auto_loop",
+   "section": "left loop",
+   "label": "AUTO LOOP",
+   "shift_label": "LOOP ACTIVE",
+   "midi": {
+    "kind": "note",
+    "channel": 1,
+    "number": 20,
+    "encoding": "button",
+    "verified": "measured"
+   },
+   "shift": {
+    "kind": "note",
+    "channel": 1,
+    "number": 80,
+    "encoding": "button",
+    "verified": "measured"
+   },
+   "led": {
+    "feedback": "own_message",
+    "on_velocity": 127,
+    "off_velocity": 0,
+    "verified": "observed"
+   }
+  },
+  {
+   "id": "l_loop_half",
+   "section": "left loop",
+   "label": "1/2X",
+   "shift_label": "LOOP IN",
+   "midi": {
+    "kind": "note",
+    "channel": 1,
+    "number": 18,
+    "encoding": "button",
+    "verified": "measured"
+   },
+   "shift": {
+    "kind": "note",
+    "channel": 1,
+    "number": 97,
+    "encoding": "button",
+    "verified": "measured"
+   },
+   "led": {
+    "feedback": "own_message",
+    "on_velocity": 127,
+    "off_velocity": 0,
+    "verified": "observed"
+   }
+  },
+  {
+   "id": "l_loop_double",
+   "section": "left loop",
+   "label": "2X",
+   "shift_label": "LOOP OUT",
+   "midi": {
+    "kind": "note",
+    "channel": 1,
+    "number": 19,
+    "encoding": "button",
+    "verified": "measured"
+   },
+   "shift": {
+    "kind": "note",
+    "channel": 1,
+    "number": 98,
+    "encoding": "button",
+    "verified": "measured"
+   },
+   "led": {
+    "feedback": "own_message",
+    "on_velocity": 127,
+    "off_velocity": 0,
+    "verified": "observed"
+   }
+  },
+  {
+   "id": "l_param_left",
+   "section": "left loop",
+   "label": "PARAMETER <",
+   "shift_label": "PARAMETER 2 <",
+   "midi": {
+    "kind": "note",
+    "channel": 1,
+    "number": 36,
+    "encoding": "button",
+    "verified": "measured"
+   },
+   "shift": {
+    "kind": "note",
+    "channel": 1,
+    "number": 1,
+    "encoding": "button",
+    "verified": "measured"
+   },
+   "led": {
+    "feedback": "own_message",
+    "on_velocity": 127,
+    "off_velocity": 0,
+    "verified": "observed"
+   }
+  },
+  {
+   "id": "l_param_right",
+   "section": "left loop",
+   "label": "PARAMETER >",
+   "shift_label": "PARAMETER 2 >",
+   "midi": {
+    "kind": "note",
+    "channel": 1,
+    "number": 44,
+    "encoding": "button",
+    "verified": "measured"
+   },
+   "shift": {
+    "kind": "note",
+    "channel": 1,
+    "number": 9,
+    "encoding": "button",
+    "verified": "measured"
+   },
+   "led": {
+    "feedback": "own_message",
+    "on_velocity": 127,
+    "off_velocity": 0,
+    "verified": "observed"
+   }
+  },
+  {
+   "id": "l_pad1",
+   "section": "left pads",
+   "label": "PAD 1",
+   "midi": {
+    "kind": "note",
+    "channel": 8,
+    "number": 0,
+    "encoding": "button",
+    "verified": "measured"
+   },
+   "shift": {
+    "kind": "note",
+    "channel": 8,
+    "number": 8,
+    "encoding": "button",
+    "verified": "measured"
+   },
+   "led": {
+    "feedback": "other_message",
+    "message": {
+     "kind": "note",
+     "channel": 8,
+     "number": 48
+    },
+    "on_velocity": 127,
+    "off_velocity": 0,
+    "verified": "observed"
+   },
+   "notes": [
+    "Press notes come from one of two groups: 0-7 (SHIFT 8-15) or 48-55 (SHIFT 56-63); see alternates. Decode either: pad = note % 8 + 1, shifted = note % 16 >= 8."
+   ],
+   "alternates": [
+    {
+     "kind": "note",
+     "channel": 8,
+     "number": 48,
+     "encoding": "button",
+     "layer": "normal",
+     "verified": "measured",
+     "when": "second note group (see behaviors -> pads)"
+    },
+    {
+     "kind": "note",
+     "channel": 8,
+     "number": 56,
+     "encoding": "button",
+     "layer": "shift",
+     "verified": "measured",
+     "when": "second note group (see behaviors -> pads)"
+    }
+   ]
+  },
+  {
+   "id": "l_pad2",
+   "section": "left pads",
+   "label": "PAD 2",
+   "midi": {
+    "kind": "note",
+    "channel": 8,
+    "number": 1,
+    "encoding": "button",
+    "verified": "measured"
+   },
+   "shift": {
+    "kind": "note",
+    "channel": 8,
+    "number": 9,
+    "encoding": "button",
+    "verified": "measured"
+   },
+   "led": {
+    "feedback": "other_message",
+    "message": {
+     "kind": "note",
+     "channel": 8,
+     "number": 49
+    },
+    "on_velocity": 127,
+    "off_velocity": 0,
+    "verified": "inferred",
+    "note": "This LED is physically dead on the measured unit; note 49 follows the pattern verified on all 15 other pads."
+   },
+   "notes": [
+    "Press notes come from one of two groups: 0-7 (SHIFT 8-15) or 48-55 (SHIFT 56-63); see alternates. Decode either: pad = note % 8 + 1, shifted = note % 16 >= 8."
+   ],
+   "alternates": [
+    {
+     "kind": "note",
+     "channel": 8,
+     "number": 49,
+     "encoding": "button",
+     "layer": "normal",
+     "verified": "measured",
+     "when": "second note group (see behaviors -> pads)"
+    },
+    {
+     "kind": "note",
+     "channel": 8,
+     "number": 57,
+     "encoding": "button",
+     "layer": "shift",
+     "verified": "measured",
+     "when": "second note group (see behaviors -> pads)"
+    }
+   ]
+  },
+  {
+   "id": "l_pad3",
+   "section": "left pads",
+   "label": "PAD 3",
+   "midi": {
+    "kind": "note",
+    "channel": 8,
+    "number": 2,
+    "encoding": "button",
+    "verified": "measured"
+   },
+   "shift": {
+    "kind": "note",
+    "channel": 8,
+    "number": 10,
+    "encoding": "button",
+    "verified": "measured"
+   },
+   "led": {
+    "feedback": "other_message",
+    "message": {
+     "kind": "note",
+     "channel": 8,
+     "number": 50
+    },
+    "on_velocity": 127,
+    "off_velocity": 0,
+    "verified": "observed"
+   },
+   "notes": [
+    "Press notes come from one of two groups: 0-7 (SHIFT 8-15) or 48-55 (SHIFT 56-63); see alternates. Decode either: pad = note % 8 + 1, shifted = note % 16 >= 8."
+   ],
+   "alternates": [
+    {
+     "kind": "note",
+     "channel": 8,
+     "number": 50,
+     "encoding": "button",
+     "layer": "normal",
+     "verified": "measured",
+     "when": "second note group (see behaviors -> pads)"
+    },
+    {
+     "kind": "note",
+     "channel": 8,
+     "number": 58,
+     "encoding": "button",
+     "layer": "shift",
+     "verified": "measured",
+     "when": "second note group (see behaviors -> pads)"
+    }
+   ]
+  },
+  {
+   "id": "l_pad4",
+   "section": "left pads",
+   "label": "PAD 4",
+   "midi": {
+    "kind": "note",
+    "channel": 8,
+    "number": 3,
+    "encoding": "button",
+    "verified": "measured"
+   },
+   "shift": {
+    "kind": "note",
+    "channel": 8,
+    "number": 11,
+    "encoding": "button",
+    "verified": "measured"
+   },
+   "led": {
+    "feedback": "other_message",
+    "message": {
+     "kind": "note",
+     "channel": 8,
+     "number": 51
+    },
+    "on_velocity": 127,
+    "off_velocity": 0,
+    "verified": "observed"
+   },
+   "notes": [
+    "Press notes come from one of two groups: 0-7 (SHIFT 8-15) or 48-55 (SHIFT 56-63); see alternates. Decode either: pad = note % 8 + 1, shifted = note % 16 >= 8."
+   ],
+   "alternates": [
+    {
+     "kind": "note",
+     "channel": 8,
+     "number": 51,
+     "encoding": "button",
+     "layer": "normal",
+     "verified": "measured",
+     "when": "second note group (see behaviors -> pads)"
+    },
+    {
+     "kind": "note",
+     "channel": 8,
+     "number": 59,
+     "encoding": "button",
+     "layer": "shift",
+     "verified": "measured",
+     "when": "second note group (see behaviors -> pads)"
+    }
+   ]
+  },
+  {
+   "id": "l_pad5",
+   "section": "left pads",
+   "label": "PAD 5",
+   "midi": {
+    "kind": "note",
+    "channel": 8,
+    "number": 4,
+    "encoding": "button",
+    "verified": "measured"
+   },
+   "shift": {
+    "kind": "note",
+    "channel": 8,
+    "number": 12,
+    "encoding": "button",
+    "verified": "measured"
+   },
+   "led": {
+    "feedback": "other_message",
+    "message": {
+     "kind": "note",
+     "channel": 8,
+     "number": 52
+    },
+    "on_velocity": 127,
+    "off_velocity": 0,
+    "verified": "observed"
+   },
+   "notes": [
+    "Press notes come from one of two groups: 0-7 (SHIFT 8-15) or 48-55 (SHIFT 56-63); see alternates. Decode either: pad = note % 8 + 1, shifted = note % 16 >= 8."
+   ],
+   "alternates": [
+    {
+     "kind": "note",
+     "channel": 8,
+     "number": 52,
+     "encoding": "button",
+     "layer": "normal",
+     "verified": "inferred",
+     "when": "second note group (see behaviors -> pads)"
+    },
+    {
+     "kind": "note",
+     "channel": 8,
+     "number": 60,
+     "encoding": "button",
+     "layer": "shift",
+     "verified": "inferred",
+     "when": "second note group (see behaviors -> pads)"
+    }
+   ]
+  },
+  {
+   "id": "l_pad6",
+   "section": "left pads",
+   "label": "PAD 6",
+   "midi": {
+    "kind": "note",
+    "channel": 8,
+    "number": 5,
+    "encoding": "button",
+    "verified": "measured"
+   },
+   "shift": {
+    "kind": "note",
+    "channel": 8,
+    "number": 13,
+    "encoding": "button",
+    "verified": "measured"
+   },
+   "led": {
+    "feedback": "other_message",
+    "message": {
+     "kind": "note",
+     "channel": 8,
+     "number": 53
+    },
+    "on_velocity": 127,
+    "off_velocity": 0,
+    "verified": "observed"
+   },
+   "notes": [
+    "Press notes come from one of two groups: 0-7 (SHIFT 8-15) or 48-55 (SHIFT 56-63); see alternates. Decode either: pad = note % 8 + 1, shifted = note % 16 >= 8."
+   ],
+   "alternates": [
+    {
+     "kind": "note",
+     "channel": 8,
+     "number": 53,
+     "encoding": "button",
+     "layer": "normal",
+     "verified": "inferred",
+     "when": "second note group (see behaviors -> pads)"
+    },
+    {
+     "kind": "note",
+     "channel": 8,
+     "number": 61,
+     "encoding": "button",
+     "layer": "shift",
+     "verified": "inferred",
+     "when": "second note group (see behaviors -> pads)"
+    }
+   ]
+  },
+  {
+   "id": "l_pad7",
+   "section": "left pads",
+   "label": "PAD 7",
+   "midi": {
+    "kind": "note",
+    "channel": 8,
+    "number": 6,
+    "encoding": "button",
+    "verified": "measured"
+   },
+   "shift": {
+    "kind": "note",
+    "channel": 8,
+    "number": 14,
+    "encoding": "button",
+    "verified": "measured"
+   },
+   "led": {
+    "feedback": "other_message",
+    "message": {
+     "kind": "note",
+     "channel": 8,
+     "number": 54
+    },
+    "on_velocity": 127,
+    "off_velocity": 0,
+    "verified": "observed"
+   },
+   "notes": [
+    "Press notes come from one of two groups: 0-7 (SHIFT 8-15) or 48-55 (SHIFT 56-63); see alternates. Decode either: pad = note % 8 + 1, shifted = note % 16 >= 8."
+   ],
+   "alternates": [
+    {
+     "kind": "note",
+     "channel": 8,
+     "number": 54,
+     "encoding": "button",
+     "layer": "normal",
+     "verified": "inferred",
+     "when": "second note group (see behaviors -> pads)"
+    },
+    {
+     "kind": "note",
+     "channel": 8,
+     "number": 62,
+     "encoding": "button",
+     "layer": "shift",
+     "verified": "inferred",
+     "when": "second note group (see behaviors -> pads)"
+    }
+   ]
+  },
+  {
+   "id": "l_pad8",
+   "section": "left pads",
+   "label": "PAD 8",
+   "midi": {
+    "kind": "note",
+    "channel": 8,
+    "number": 7,
+    "encoding": "button",
+    "verified": "measured"
+   },
+   "shift": {
+    "kind": "note",
+    "channel": 8,
+    "number": 15,
+    "encoding": "button",
+    "verified": "measured"
+   },
+   "led": {
+    "feedback": "other_message",
+    "message": {
+     "kind": "note",
+     "channel": 8,
+     "number": 55
+    },
+    "on_velocity": 127,
+    "off_velocity": 0,
+    "verified": "observed"
+   },
+   "notes": [
+    "Press notes come from one of two groups: 0-7 (SHIFT 8-15) or 48-55 (SHIFT 56-63); see alternates. Decode either: pad = note % 8 + 1, shifted = note % 16 >= 8."
+   ],
+   "alternates": [
+    {
+     "kind": "note",
+     "channel": 8,
+     "number": 55,
+     "encoding": "button",
+     "layer": "normal",
+     "verified": "inferred",
+     "when": "second note group (see behaviors -> pads)"
+    },
+    {
+     "kind": "note",
+     "channel": 8,
+     "number": 63,
+     "encoding": "button",
+     "layer": "shift",
+     "verified": "inferred",
+     "when": "second note group (see behaviors -> pads)"
+    }
+   ]
+  },
+  {
+   "id": "r_shift",
+   "section": "right deck",
+   "label": "SHIFT",
+   "midi": {
+    "kind": "note",
+    "channel": 2,
+    "number": 63,
+    "encoding": "button",
+    "verified": "measured"
+   },
+   "notes": [
+    "Same as left SHIFT. Right SHIFT + left pad 1 sent the shifted pad note (ch 8 note 8)."
+   ]
+  },
+  {
+   "id": "fx_assign_1_r",
+   "section": "right strip",
+   "label": "FX1 ASSIGN (right)",
+   "midi": {
+    "kind": "note",
+    "channel": 7,
+    "number": 77,
+    "encoding": "button",
+    "verified": "measured"
+   },
+   "shift": {
+    "kind": "note",
+    "channel": 7,
+    "number": 113,
+    "encoding": "button",
+    "verified": "measured"
+   },
+   "led": {
+    "feedback": "own_message",
+    "on_velocity": 127,
+    "off_velocity": 0,
+    "verified": "observed"
+   }
+  },
+  {
+   "id": "fx_assign_2_r",
+   "section": "right strip",
+   "label": "FX2 ASSIGN (right)",
+   "midi": {
+    "kind": "note",
+    "channel": 7,
+    "number": 81,
+    "encoding": "button",
+    "verified": "measured"
+   },
+   "shift": {
+    "kind": "note",
+    "channel": 7,
+    "number": 85,
+    "encoding": "button",
+    "verified": "measured"
+   },
+   "led": {
+    "feedback": "own_message",
+    "on_velocity": 127,
+    "off_velocity": 0,
+    "verified": "observed"
+   }
+  },
+  {
+   "id": "fx2_btn1",
+   "section": "FX 2 (right)",
+   "label": "FX ON 1",
+   "shift_label": "FX SELECT 1",
+   "midi": {
+    "kind": "note",
+    "channel": 6,
+    "number": 71,
+    "encoding": "button",
+    "verified": "measured"
+   },
+   "shift": {
+    "kind": "note",
+    "channel": 6,
+    "number": 99,
+    "encoding": "button",
+    "verified": "measured"
+   },
+   "led": {
+    "feedback": "own_message",
+    "on_velocity": 127,
+    "off_velocity": 0,
+    "verified": "observed"
+   }
+  },
+  {
+   "id": "fx2_btn2",
+   "section": "FX 2 (right)",
+   "label": "FX ON 2",
+   "shift_label": "FX SELECT 2",
+   "midi": {
+    "kind": "note",
+    "channel": 6,
+    "number": 72,
+    "encoding": "button",
+    "verified": "measured"
+   },
+   "shift": {
+    "kind": "note",
+    "channel": 6,
+    "number": 100,
+    "encoding": "button",
+    "verified": "measured"
+   },
+   "led": {
+    "feedback": "own_message",
+    "on_velocity": 127,
+    "off_velocity": 0,
+    "verified": "observed"
+   }
+  },
+  {
+   "id": "fx2_btn3",
+   "section": "FX 2 (right)",
+   "label": "FX ON 3",
+   "shift_label": "FX SELECT 3",
+   "midi": {
+    "kind": "note",
+    "channel": 6,
+    "number": 73,
+    "encoding": "button",
+    "verified": "measured"
+   },
+   "shift": {
+    "kind": "note",
+    "channel": 6,
+    "number": 101,
+    "encoding": "button",
+    "verified": "measured"
+   },
+   "led": {
+    "feedback": "own_message",
+    "on_velocity": 127,
+    "off_velocity": 0,
+    "verified": "observed"
+   }
+  },
+  {
+   "id": "fx2_btn4",
+   "section": "FX 2 (right)",
+   "label": "TAP / FX MODE",
+   "shift_label": "FX MODE",
+   "midi": {
+    "kind": "note",
+    "channel": 6,
+    "number": 74,
+    "encoding": "button",
+    "verified": "measured"
+   },
+   "shift": {
+    "kind": "note",
+    "channel": 6,
+    "number": 102,
+    "encoding": "button",
+    "verified": "measured"
+   },
+   "led": {
+    "feedback": "own_message",
+    "on_velocity": 127,
+    "off_velocity": 0,
+    "verified": "observed"
+   }
+  },
+  {
+   "id": "r_tempo",
+   "section": "right deck",
+   "label": "TEMPO fader",
+   "midi": {
+    "kind": "cc",
+    "channel": 2,
+    "number": 0,
+    "encoding": "absolute_14bit",
+    "lsb": 32,
+    "verified": "measured"
+   }
+  },
+  {
+   "id": "r_key_lock",
+   "section": "right deck",
+   "label": "KEY LOCK",
+   "midi": null,
+   "notes": [
+    "No MIDI was seen from KEY LOCK on the measured unit, with or without SHIFT. Mixxx's mapping for the sibling DDJ-SX (mixxxdj/mixxx, res/controllers/Pioneer DDJ-SX.midi.xml, main branch, checked 2026-12-02) uses note 26 (SHIFT: note 96) for KEY LOCK, so this may be a faulty switch on this unit rather than a design fact. See open questions."
+   ]
+  },
+  {
+   "id": "r_slip",
+   "section": "right deck",
+   "label": "SLIP",
+   "midi": {
+    "kind": "note",
+    "channel": 2,
+    "number": 64,
+    "encoding": "button",
+    "verified": "measured"
+   },
+   "led": {
+    "feedback": "own_message",
+    "on_velocity": 127,
+    "off_velocity": 0,
+    "verified": "observed"
+   }
+  },
+  {
+   "id": "r_jog_mode",
+   "section": "right deck",
+   "label": "JOG MODE (vinyl)",
+   "midi": {
+    "kind": "note",
+    "channel": 2,
+    "number": 23,
+    "encoding": "button",
+    "verified": "measured"
+   },
+   "led": {
+    "feedback": "none_found",
+    "note": "Did not light when its own message was sent back. May be hardware-driven or use another message."
+   },
+   "notes": [
+    "Also changes the wheel's feel in hardware.",
+    "Reported during mapping (right side): with SHIFT held it still sent note 23. That press is not in the logs, so its SHIFT state is listed as not tested."
+   ]
+  },
+  {
+   "id": "r_deck2",
+   "section": "right deck",
+   "label": "DECK 2",
+   "midi": {
+    "kind": "note",
+    "channel": 2,
+    "number": 114,
+    "encoding": "button",
+    "verified": "measured"
+   },
+   "shift": {
+    "kind": "note",
+    "channel": 2,
+    "number": 115,
+    "encoding": "button",
+    "verified": "measured"
+   },
+   "led": {
+    "feedback": "none_found",
+    "note": "Did not light when its own message was sent back. May be hardware-driven or use another message."
+   },
+   "notes": [
+    "Does NOT move the right strip to another channel. The strip keeps sending on ch 2."
+   ]
+  },
+  {
+   "id": "r_deck4",
+   "section": "right deck",
+   "label": "DECK 4",
+   "midi": {
+    "kind": "note",
+    "channel": 4,
+    "number": 114,
+    "encoding": "button",
+    "verified": "measured"
+   },
+   "shift": {
+    "kind": "note",
+    "channel": 4,
+    "number": 115,
+    "encoding": "button",
+    "verified": "measured"
+   },
+   "led": {
+    "feedback": "none_found",
+    "note": "Did not light when its own message was sent back. May be hardware-driven or use another message."
+   },
+   "notes": [
+    "Sent on ch 4, but the right strip's controls stay on ch 2 after pressing it."
+   ]
+  },
+  {
+   "id": "r_sync",
+   "section": "right deck",
+   "label": "SYNC",
+   "shift_label": "SYNC OFF",
+   "midi": {
+    "kind": "note",
+    "channel": 2,
+    "number": 88,
+    "encoding": "button",
+    "verified": "measured"
+   },
+   "shift": {
+    "kind": "note",
+    "channel": 2,
+    "number": 92,
+    "encoding": "button",
+    "verified": "measured"
+   },
+   "led": {
+    "feedback": "own_message",
+    "on_velocity": 127,
+    "off_velocity": 0,
+    "verified": "observed"
+   }
+  },
+  {
+   "id": "r_auto_tap",
+   "section": "right deck",
+   "label": "AUTO / TAP",
+   "midi": {
+    "kind": "note",
+    "channel": 2,
+    "number": 117,
+    "encoding": "button",
+    "verified": "measured"
+   },
+   "shift": {
+    "kind": "note",
+    "channel": 2,
+    "number": 118,
+    "encoding": "button",
+    "verified": "measured"
+   },
+   "led": {
+    "feedback": "none_found",
+    "note": "Did not light when its own message was sent back. May be hardware-driven or use another message."
+   }
+  },
+  {
+   "id": "r_pad_plus",
+   "section": "right deck",
+   "label": "PAD PLUS (ON)",
+   "midi": {
+    "kind": "note",
+    "channel": 2,
+    "number": 119,
+    "encoding": "button",
+    "verified": "measured"
+   },
+   "shift": {
+    "kind": "note",
+    "channel": 2,
+    "number": 120,
+    "encoding": "button",
+    "verified": "measured"
+   },
+   "led": {
+    "feedback": "none_found",
+    "note": "Did not light when its own message was sent back. May be hardware-driven or use another message."
+   }
+  },
+  {
+   "id": "r_auto_loop",
+   "section": "right loop",
+   "label": "AUTO LOOP",
+   "shift_label": "LOOP ACTIVE",
+   "midi": {
+    "kind": "note",
+    "channel": 2,
+    "number": 20,
+    "encoding": "button",
+    "verified": "measured"
+   },
+   "shift": {
+    "kind": "note",
+    "channel": 2,
+    "number": 80,
+    "encoding": "button",
+    "verified": "measured"
+   },
+   "led": {
+    "feedback": "own_message",
+    "on_velocity": 127,
+    "off_velocity": 0,
+    "verified": "observed"
+   }
+  },
+  {
+   "id": "r_loop_half",
+   "section": "right loop",
+   "label": "1/2X",
+   "shift_label": "LOOP IN",
+   "midi": {
+    "kind": "note",
+    "channel": 2,
+    "number": 18,
+    "encoding": "button",
+    "verified": "measured"
+   },
+   "shift": {
+    "kind": "note",
+    "channel": 2,
+    "number": 97,
+    "encoding": "button",
+    "verified": "measured"
+   },
+   "led": {
+    "feedback": "own_message",
+    "on_velocity": 127,
+    "off_velocity": 0,
+    "verified": "observed"
+   }
+  },
+  {
+   "id": "r_loop_double",
+   "section": "right loop",
+   "label": "2X",
+   "shift_label": "LOOP OUT",
+   "midi": {
+    "kind": "note",
+    "channel": 2,
+    "number": 19,
+    "encoding": "button",
+    "verified": "measured"
+   },
+   "shift": {
+    "kind": "note",
+    "channel": 2,
+    "number": 98,
+    "encoding": "button",
+    "verified": "measured"
+   },
+   "led": {
+    "feedback": "own_message",
+    "on_velocity": 127,
+    "off_velocity": 0,
+    "verified": "observed"
+   }
+  },
+  {
+   "id": "r_param_left",
+   "section": "right loop",
+   "label": "PARAMETER <",
+   "shift_label": "PARAMETER 2 <",
+   "midi": {
+    "kind": "note",
+    "channel": 2,
+    "number": 36,
+    "encoding": "button",
+    "verified": "measured"
+   },
+   "shift": {
+    "kind": "note",
+    "channel": 2,
+    "number": 1,
+    "encoding": "button",
+    "verified": "measured"
+   },
+   "led": {
+    "feedback": "own_message",
+    "on_velocity": 127,
+    "off_velocity": 0,
+    "verified": "observed"
+   }
+  },
+  {
+   "id": "r_param_right",
+   "section": "right loop",
+   "label": "PARAMETER >",
+   "shift_label": "PARAMETER 2 >",
+   "midi": {
+    "kind": "note",
+    "channel": 2,
+    "number": 44,
+    "encoding": "button",
+    "verified": "measured"
+   },
+   "shift": {
+    "kind": "note",
+    "channel": 2,
+    "number": 9,
+    "encoding": "button",
+    "verified": "measured"
+   },
+   "led": {
+    "feedback": "own_message",
+    "on_velocity": 127,
+    "off_velocity": 0,
+    "verified": "observed"
+   }
+  },
+  {
+   "id": "r_mode_hotcue",
+   "section": "right pads",
+   "label": "HOT CUE",
+   "shift_label": "CUE ROLL",
+   "midi": {
+    "kind": "note",
+    "channel": 2,
+    "number": 27,
+    "encoding": "button",
+    "verified": "measured"
+   },
+   "shift": {
+    "kind": "note",
+    "channel": 2,
+    "number": 105,
+    "encoding": "button",
+    "verified": "measured"
+   },
+   "led": {
+    "feedback": "none_found",
+    "note": "Did not light when its own message was sent back. May be hardware-driven or use another message."
+   }
+  },
+  {
+   "id": "r_mode_roll",
+   "section": "right pads",
+   "label": "ROLL",
+   "shift_label": "TRANS",
+   "midi": {
+    "kind": "note",
+    "channel": 2,
+    "number": 30,
+    "encoding": "button",
+    "verified": "measured"
+   },
+   "shift": {
+    "kind": "note",
+    "channel": 2,
+    "number": 107,
+    "encoding": "button",
+    "verified": "measured"
+   },
+   "led": {
+    "feedback": "none_found",
+    "note": "Did not light when its own message was sent back. May be hardware-driven or use another message."
+   }
+  },
+  {
+   "id": "r_mode_slicer",
+   "section": "right pads",
+   "label": "SLICER",
+   "shift_label": "COMBO FX",
+   "midi": {
+    "kind": "note",
+    "channel": 2,
+    "number": 32,
+    "encoding": "button",
+    "verified": "measured"
+   },
+   "shift": {
+    "kind": "note",
+    "channel": 2,
+    "number": 109,
+    "encoding": "button",
+    "verified": "measured"
+   },
+   "led": {
+    "feedback": "none_found",
+    "note": "Did not light when its own message was sent back. May be hardware-driven or use another message."
+   }
+  },
+  {
+   "id": "r_mode_sampler",
+   "section": "right pads",
+   "label": "SAMPLER",
+   "shift_label": "SAMPLER ROLL / VELOCITY",
+   "midi": {
+    "kind": "note",
+    "channel": 2,
+    "number": 34,
+    "encoding": "button",
+    "verified": "measured"
+   },
+   "shift": {
+    "kind": "note",
+    "channel": 2,
+    "number": 111,
+    "encoding": "button",
+    "verified": "measured"
+   },
+   "led": {
+    "feedback": "none_found",
+    "note": "Did not light when its own message was sent back. May be hardware-driven or use another message."
+   },
+   "notes": [
+    "SHIFT label on the panel: SAMPLER ROLL / VELOCITY. Pressing it does not make the pads velocity-sensitive (pads always send 127)."
+   ]
+  },
+  {
+   "id": "r_pad1",
+   "section": "right pads",
+   "label": "PAD 1",
+   "midi": {
+    "kind": "note",
+    "channel": 9,
+    "number": 0,
+    "encoding": "button",
+    "verified": "measured"
+   },
+   "shift": {
+    "kind": "note",
+    "channel": 9,
+    "number": 8,
+    "encoding": "button",
+    "verified": "measured"
+   },
+   "led": {
+    "feedback": "other_message",
+    "message": {
+     "kind": "note",
+     "channel": 9,
+     "number": 48
+    },
+    "on_velocity": 127,
+    "off_velocity": 0,
+    "verified": "observed"
+   },
+   "notes": [
+    "Press notes come from one of two groups: 0-7 (SHIFT 8-15) or 48-55 (SHIFT 56-63); see alternates. Decode either: pad = note % 8 + 1, shifted = note % 16 >= 8."
+   ],
+   "alternates": [
+    {
+     "kind": "note",
+     "channel": 9,
+     "number": 48,
+     "encoding": "button",
+     "layer": "normal",
+     "verified": "inferred",
+     "when": "second note group (see behaviors -> pads)"
+    },
+    {
+     "kind": "note",
+     "channel": 9,
+     "number": 56,
+     "encoding": "button",
+     "layer": "shift",
+     "verified": "inferred",
+     "when": "second note group (see behaviors -> pads)"
+    }
+   ]
+  },
+  {
+   "id": "r_pad2",
+   "section": "right pads",
+   "label": "PAD 2",
+   "midi": {
+    "kind": "note",
+    "channel": 9,
+    "number": 1,
+    "encoding": "button",
+    "verified": "measured"
+   },
+   "shift": {
+    "kind": "note",
+    "channel": 9,
+    "number": 9,
+    "encoding": "button",
+    "verified": "measured"
+   },
+   "led": {
+    "feedback": "other_message",
+    "message": {
+     "kind": "note",
+     "channel": 9,
+     "number": 49
+    },
+    "on_velocity": 127,
+    "off_velocity": 0,
+    "verified": "observed"
+   },
+   "notes": [
+    "Press notes come from one of two groups: 0-7 (SHIFT 8-15) or 48-55 (SHIFT 56-63); see alternates. Decode either: pad = note % 8 + 1, shifted = note % 16 >= 8."
+   ],
+   "alternates": [
+    {
+     "kind": "note",
+     "channel": 9,
+     "number": 49,
+     "encoding": "button",
+     "layer": "normal",
+     "verified": "inferred",
+     "when": "second note group (see behaviors -> pads)"
+    },
+    {
+     "kind": "note",
+     "channel": 9,
+     "number": 57,
+     "encoding": "button",
+     "layer": "shift",
+     "verified": "inferred",
+     "when": "second note group (see behaviors -> pads)"
+    }
+   ]
+  },
+  {
+   "id": "r_pad3",
+   "section": "right pads",
+   "label": "PAD 3",
+   "midi": {
+    "kind": "note",
+    "channel": 9,
+    "number": 2,
+    "encoding": "button",
+    "verified": "measured"
+   },
+   "shift": {
+    "kind": "note",
+    "channel": 9,
+    "number": 10,
+    "encoding": "button",
+    "verified": "measured"
+   },
+   "led": {
+    "feedback": "other_message",
+    "message": {
+     "kind": "note",
+     "channel": 9,
+     "number": 50
+    },
+    "on_velocity": 127,
+    "off_velocity": 0,
+    "verified": "observed"
+   },
+   "notes": [
+    "Press notes come from one of two groups: 0-7 (SHIFT 8-15) or 48-55 (SHIFT 56-63); see alternates. Decode either: pad = note % 8 + 1, shifted = note % 16 >= 8."
+   ],
+   "alternates": [
+    {
+     "kind": "note",
+     "channel": 9,
+     "number": 50,
+     "encoding": "button",
+     "layer": "normal",
+     "verified": "inferred",
+     "when": "second note group (see behaviors -> pads)"
+    },
+    {
+     "kind": "note",
+     "channel": 9,
+     "number": 58,
+     "encoding": "button",
+     "layer": "shift",
+     "verified": "inferred",
+     "when": "second note group (see behaviors -> pads)"
+    }
+   ]
+  },
+  {
+   "id": "r_pad4",
+   "section": "right pads",
+   "label": "PAD 4",
+   "midi": {
+    "kind": "note",
+    "channel": 9,
+    "number": 3,
+    "encoding": "button",
+    "verified": "measured"
+   },
+   "shift": {
+    "kind": "note",
+    "channel": 9,
+    "number": 11,
+    "encoding": "button",
+    "verified": "measured"
+   },
+   "led": {
+    "feedback": "other_message",
+    "message": {
+     "kind": "note",
+     "channel": 9,
+     "number": 51
+    },
+    "on_velocity": 127,
+    "off_velocity": 0,
+    "verified": "observed"
+   },
+   "notes": [
+    "Press notes come from one of two groups: 0-7 (SHIFT 8-15) or 48-55 (SHIFT 56-63); see alternates. Decode either: pad = note % 8 + 1, shifted = note % 16 >= 8."
+   ],
+   "alternates": [
+    {
+     "kind": "note",
+     "channel": 9,
+     "number": 51,
+     "encoding": "button",
+     "layer": "normal",
+     "verified": "inferred",
+     "when": "second note group (see behaviors -> pads)"
+    },
+    {
+     "kind": "note",
+     "channel": 9,
+     "number": 59,
+     "encoding": "button",
+     "layer": "shift",
+     "verified": "inferred",
+     "when": "second note group (see behaviors -> pads)"
+    }
+   ]
+  },
+  {
+   "id": "r_pad5",
+   "section": "right pads",
+   "label": "PAD 5",
+   "midi": {
+    "kind": "note",
+    "channel": 9,
+    "number": 4,
+    "encoding": "button",
+    "verified": "measured"
+   },
+   "shift": {
+    "kind": "note",
+    "channel": 9,
+    "number": 12,
+    "encoding": "button",
+    "verified": "measured"
+   },
+   "led": {
+    "feedback": "other_message",
+    "message": {
+     "kind": "note",
+     "channel": 9,
+     "number": 52
+    },
+    "on_velocity": 127,
+    "off_velocity": 0,
+    "verified": "observed"
+   },
+   "notes": [
+    "Press notes come from one of two groups: 0-7 (SHIFT 8-15) or 48-55 (SHIFT 56-63); see alternates. Decode either: pad = note % 8 + 1, shifted = note % 16 >= 8."
+   ],
+   "alternates": [
+    {
+     "kind": "note",
+     "channel": 9,
+     "number": 52,
+     "encoding": "button",
+     "layer": "normal",
+     "verified": "inferred",
+     "when": "second note group (see behaviors -> pads)"
+    },
+    {
+     "kind": "note",
+     "channel": 9,
+     "number": 60,
+     "encoding": "button",
+     "layer": "shift",
+     "verified": "inferred",
+     "when": "second note group (see behaviors -> pads)"
+    }
+   ]
+  },
+  {
+   "id": "r_pad6",
+   "section": "right pads",
+   "label": "PAD 6",
+   "midi": {
+    "kind": "note",
+    "channel": 9,
+    "number": 5,
+    "encoding": "button",
+    "verified": "measured"
+   },
+   "shift": {
+    "kind": "note",
+    "channel": 9,
+    "number": 13,
+    "encoding": "button",
+    "verified": "measured"
+   },
+   "led": {
+    "feedback": "other_message",
+    "message": {
+     "kind": "note",
+     "channel": 9,
+     "number": 53
+    },
+    "on_velocity": 127,
+    "off_velocity": 0,
+    "verified": "observed"
+   },
+   "notes": [
+    "Press notes come from one of two groups: 0-7 (SHIFT 8-15) or 48-55 (SHIFT 56-63); see alternates. Decode either: pad = note % 8 + 1, shifted = note % 16 >= 8."
+   ],
+   "alternates": [
+    {
+     "kind": "note",
+     "channel": 9,
+     "number": 53,
+     "encoding": "button",
+     "layer": "normal",
+     "verified": "inferred",
+     "when": "second note group (see behaviors -> pads)"
+    },
+    {
+     "kind": "note",
+     "channel": 9,
+     "number": 61,
+     "encoding": "button",
+     "layer": "shift",
+     "verified": "inferred",
+     "when": "second note group (see behaviors -> pads)"
+    }
+   ]
+  },
+  {
+   "id": "r_pad7",
+   "section": "right pads",
+   "label": "PAD 7",
+   "midi": {
+    "kind": "note",
+    "channel": 9,
+    "number": 6,
+    "encoding": "button",
+    "verified": "measured"
+   },
+   "shift": {
+    "kind": "note",
+    "channel": 9,
+    "number": 14,
+    "encoding": "button",
+    "verified": "measured"
+   },
+   "led": {
+    "feedback": "other_message",
+    "message": {
+     "kind": "note",
+     "channel": 9,
+     "number": 54
+    },
+    "on_velocity": 127,
+    "off_velocity": 0,
+    "verified": "observed"
+   },
+   "notes": [
+    "Press notes come from one of two groups: 0-7 (SHIFT 8-15) or 48-55 (SHIFT 56-63); see alternates. Decode either: pad = note % 8 + 1, shifted = note % 16 >= 8."
+   ],
+   "alternates": [
+    {
+     "kind": "note",
+     "channel": 9,
+     "number": 54,
+     "encoding": "button",
+     "layer": "normal",
+     "verified": "inferred",
+     "when": "second note group (see behaviors -> pads)"
+    },
+    {
+     "kind": "note",
+     "channel": 9,
+     "number": 62,
+     "encoding": "button",
+     "layer": "shift",
+     "verified": "inferred",
+     "when": "second note group (see behaviors -> pads)"
+    }
+   ]
+  },
+  {
+   "id": "r_pad8",
+   "section": "right pads",
+   "label": "PAD 8",
+   "midi": {
+    "kind": "note",
+    "channel": 9,
+    "number": 7,
+    "encoding": "button",
+    "verified": "measured"
+   },
+   "shift": {
+    "kind": "note",
+    "channel": 9,
+    "number": 15,
+    "encoding": "button",
+    "verified": "measured"
+   },
+   "led": {
+    "feedback": "other_message",
+    "message": {
+     "kind": "note",
+     "channel": 9,
+     "number": 55
+    },
+    "on_velocity": 127,
+    "off_velocity": 0,
+    "verified": "observed"
+   },
+   "notes": [
+    "Press notes come from one of two groups: 0-7 (SHIFT 8-15) or 48-55 (SHIFT 56-63); see alternates. Decode either: pad = note % 8 + 1, shifted = note % 16 >= 8."
+   ],
+   "alternates": [
+    {
+     "kind": "note",
+     "channel": 9,
+     "number": 55,
+     "encoding": "button",
+     "layer": "normal",
+     "verified": "inferred",
+     "when": "second note group (see behaviors -> pads)"
+    },
+    {
+     "kind": "note",
+     "channel": 9,
+     "number": 63,
+     "encoding": "button",
+     "layer": "shift",
+     "verified": "inferred",
+     "when": "second note group (see behaviors -> pads)"
+    }
+   ]
+  },
+  {
+   "id": "l_fader_start",
+   "section": "left strip",
+   "label": "SHIFT + fader leaves bottom (CH FADER START)",
+   "midi": {
+    "kind": "note",
+    "channel": 1,
+    "number": 102,
+    "encoding": "button",
+    "verified": "measured"
+   },
+   "notes": [
+    "Only sent while SHIFT is held, when channel fader 1 leaves the bottom."
+   ],
+   "only_with_shift": true
+  },
+  {
+   "id": "l_fader_stop",
+   "section": "left strip",
+   "label": "SHIFT + fader returns to bottom",
+   "midi": {
+    "kind": "note",
+    "channel": 1,
+    "number": 82,
+    "encoding": "button",
+    "verified": "measured"
+   },
+   "notes": [
+    "Only sent while SHIFT is held, when channel fader 1 returns to the bottom."
+   ],
+   "only_with_shift": true
+  },
+  {
+   "id": "r_fader_start",
+   "section": "right strip",
+   "label": "SHIFT + fader leaves bottom (CH FADER START)",
+   "midi": {
+    "kind": "note",
+    "channel": 2,
+    "number": 102,
+    "encoding": "button",
+    "verified": "measured"
+   },
+   "notes": [
+    "Only sent while SHIFT is held, when channel fader 2 leaves the bottom."
+   ],
+   "only_with_shift": true
+  },
+  {
+   "id": "r_fader_stop",
+   "section": "right strip",
+   "label": "SHIFT + fader returns to bottom",
+   "midi": {
+    "kind": "note",
+    "channel": 2,
+    "number": 82,
+    "encoding": "button",
+    "verified": "measured"
+   },
+   "notes": [
+    "Only sent while SHIFT is held, when channel fader 2 returns to the bottom."
+   ],
+   "only_with_shift": true
+  },
+  {
+   "id": "l_filter_click",
+   "section": "left strip",
+   "label": "FILTER center click",
+   "midi": {
+    "kind": "note",
+    "channel": 7,
+    "number": 116,
+    "encoding": "button",
+    "verified": "measured"
+   }
+  },
+  {
+   "id": "r_filter_click",
+   "section": "right strip",
+   "label": "FILTER center click",
+   "midi": {
+    "kind": "note",
+    "channel": 7,
+    "number": 117,
+    "encoding": "button",
+    "verified": "measured"
+   }
+  }
+ ],
+ "open_questions": [
+  "KEY LOCK: does it send note 26 (as on the sibling DDJ-SX) on a working unit? Nothing was seen on the measured one.",
+  "Headphone LEVEL: probably analog (no MIDI); not captured.",
+  "Which messages light the pad-mode buttons, JOG MODE, AUTO/TAP, PAD PLUS and DECK LEDs (own message and note 13 tried for JOG MODE).",
+  "What selects the pad note group (0-7 vs 48-55).",
+  "Left-side SHIFT messages for DECK 1/3, AUTO/TAP and PAD PLUS are inferred from the right side.",
+  "TEMPO fader direction (which end is the low value) was not recorded.",
+  "Firmware version of the measured unit.",
+  "What triggers the state dump (a request message from the host, a timer, or a hardware event).",
+  "The meaning of state notes 58/59/60/65 on ch 1-4 and of ch 7 CC 1/33, seen only in the dump.",
+  "Whether the right pads also use the 48-55 note group (seen only on the left).",
+  "SHIFT not yet tested on: sampler_volume, crossfader, l_jog_mode, l_slip, l_tempo, fx1_knob1, fx1_knob2, fx1_knob3, fx1_beats, fx2_knob1, fx2_knob2, fx2_knob3, fx2_beats, l_trim, l_hi, l_mid, l_low, l_filter, browse_press, r_trim, r_hi, r_mid, r_filter, r_hp_cue, r_tempo, r_slip, r_jog_mode, l_filter_click, r_filter_click."
+ ],
+ "other_messages": [
+  {
+   "message": {
+    "kind": "cc",
+    "channel": 3,
+    "number": 0,
+    "encoding": "absolute_14bit",
+    "lsb": 32,
+    "verified": "measured"
+   },
+   "meaning": "deck 3 TEMPO value (inferred from the ch 1/2 layout)",
+   "seen": "state dump only"
+  },
+  {
+   "message": {
+    "kind": "cc",
+    "channel": 3,
+    "number": 4,
+    "encoding": "absolute_14bit",
+    "lsb": 36,
+    "verified": "measured"
+   },
+   "meaning": "deck 3 TRIM value (inferred from the ch 1/2 layout)",
+   "seen": "state dump only"
+  },
+  {
+   "message": {
+    "kind": "cc",
+    "channel": 3,
+    "number": 7,
+    "encoding": "absolute_14bit",
+    "lsb": 39,
+    "verified": "measured"
+   },
+   "meaning": "deck 3 HI value (inferred from the ch 1/2 layout)",
+   "seen": "state dump only"
+  },
+  {
+   "message": {
+    "kind": "cc",
+    "channel": 3,
+    "number": 11,
+    "encoding": "absolute_14bit",
+    "lsb": 43,
+    "verified": "measured"
+   },
+   "meaning": "deck 3 MID value (inferred from the ch 1/2 layout)",
+   "seen": "state dump only"
+  },
+  {
+   "message": {
+    "kind": "cc",
+    "channel": 3,
+    "number": 15,
+    "encoding": "absolute_14bit",
+    "lsb": 47,
+    "verified": "measured"
+   },
+   "meaning": "deck 3 LOW value (inferred from the ch 1/2 layout)",
+   "seen": "state dump only"
+  },
+  {
+   "message": {
+    "kind": "cc",
+    "channel": 3,
+    "number": 19,
+    "encoding": "absolute_14bit",
+    "lsb": 51,
+    "verified": "measured"
+   },
+   "meaning": "deck 3 channel fader value (inferred from the ch 1/2 layout)",
+   "seen": "state dump only"
+  },
+  {
+   "message": {
+    "kind": "cc",
+    "channel": 4,
+    "number": 0,
+    "encoding": "absolute_14bit",
+    "lsb": 32,
+    "verified": "measured"
+   },
+   "meaning": "deck 4 TEMPO value (inferred from the ch 1/2 layout)",
+   "seen": "state dump only"
+  },
+  {
+   "message": {
+    "kind": "cc",
+    "channel": 4,
+    "number": 4,
+    "encoding": "absolute_14bit",
+    "lsb": 36,
+    "verified": "measured"
+   },
+   "meaning": "deck 4 TRIM value (inferred from the ch 1/2 layout)",
+   "seen": "state dump only"
+  },
+  {
+   "message": {
+    "kind": "cc",
+    "channel": 4,
+    "number": 7,
+    "encoding": "absolute_14bit",
+    "lsb": 39,
+    "verified": "measured"
+   },
+   "meaning": "deck 4 HI value (inferred from the ch 1/2 layout)",
+   "seen": "state dump only"
+  },
+  {
+   "message": {
+    "kind": "cc",
+    "channel": 4,
+    "number": 11,
+    "encoding": "absolute_14bit",
+    "lsb": 43,
+    "verified": "measured"
+   },
+   "meaning": "deck 4 MID value (inferred from the ch 1/2 layout)",
+   "seen": "state dump only"
+  },
+  {
+   "message": {
+    "kind": "cc",
+    "channel": 4,
+    "number": 15,
+    "encoding": "absolute_14bit",
+    "lsb": 47,
+    "verified": "measured"
+   },
+   "meaning": "deck 4 LOW value (inferred from the ch 1/2 layout)",
+   "seen": "state dump only"
+  },
+  {
+   "message": {
+    "kind": "cc",
+    "channel": 4,
+    "number": 19,
+    "encoding": "absolute_14bit",
+    "lsb": 51,
+    "verified": "measured"
+   },
+   "meaning": "deck 4 channel fader value (inferred from the ch 1/2 layout)",
+   "seen": "state dump only"
+  },
+  {
+   "message": {
+    "kind": "cc",
+    "channel": 7,
+    "number": 25,
+    "encoding": "absolute_14bit",
+    "lsb": 57,
+    "verified": "measured"
+   },
+   "meaning": "deck 3 FILTER value (inferred: CC 23/24 are decks 1/2)",
+   "seen": "state dump only"
+  },
+  {
+   "message": {
+    "kind": "cc",
+    "channel": 7,
+    "number": 26,
+    "encoding": "absolute_14bit",
+    "lsb": 58,
+    "verified": "measured"
+   },
+   "meaning": "deck 4 FILTER value (inferred: CC 23/24 are decks 1/2)",
+   "seen": "state dump only"
+  },
+  {
+   "message": {
+    "kind": "cc",
+    "channel": 7,
+    "number": 1,
+    "encoding": "absolute_14bit",
+    "lsb": 33,
+    "verified": "measured"
+   },
+   "meaning": "unknown (127 in every dump)",
+   "seen": "state dump only"
+  },
+  {
+   "message": {
+    "kind": "note",
+    "channel": 1,
+    "number": 58,
+    "encoding": "button",
+    "verified": "measured"
+   },
+   "meaning": "unknown state flag (on for all four decks in the dump)",
+   "seen": "state dump only"
+  },
+  {
+   "message": {
+    "kind": "note",
+    "channel": 1,
+    "number": 59,
+    "encoding": "button",
+    "verified": "measured"
+   },
+   "meaning": "unknown state flag (off in the dump)",
+   "seen": "state dump only"
+  },
+  {
+   "message": {
+    "kind": "note",
+    "channel": 1,
+    "number": 60,
+    "encoding": "button",
+    "verified": "measured"
+   },
+   "meaning": "unknown state flag: on for decks 1-2 and off for 3-4 in the dump (possibly 'deck selected')",
+   "seen": "state dump only"
+  },
+  {
+   "message": {
+    "kind": "note",
+    "channel": 1,
+    "number": 65,
+    "encoding": "button",
+    "verified": "measured"
+   },
+   "meaning": "unknown state flag (off in the dump)",
+   "seen": "state dump only"
+  },
+  {
+   "message": {
+    "kind": "note",
+    "channel": 2,
+    "number": 58,
+    "encoding": "button",
+    "verified": "measured"
+   },
+   "meaning": "unknown state flag (on for all four decks in the dump)",
+   "seen": "state dump only"
+  },
+  {
+   "message": {
+    "kind": "note",
+    "channel": 2,
+    "number": 59,
+    "encoding": "button",
+    "verified": "measured"
+   },
+   "meaning": "unknown state flag (off in the dump)",
+   "seen": "state dump only"
+  },
+  {
+   "message": {
+    "kind": "note",
+    "channel": 2,
+    "number": 60,
+    "encoding": "button",
+    "verified": "measured"
+   },
+   "meaning": "unknown state flag: on for decks 1-2 and off for 3-4 in the dump (possibly 'deck selected')",
+   "seen": "state dump only"
+  },
+  {
+   "message": {
+    "kind": "note",
+    "channel": 2,
+    "number": 65,
+    "encoding": "button",
+    "verified": "measured"
+   },
+   "meaning": "unknown state flag (off in the dump)",
+   "seen": "state dump only"
+  },
+  {
+   "message": {
+    "kind": "note",
+    "channel": 3,
+    "number": 58,
+    "encoding": "button",
+    "verified": "measured"
+   },
+   "meaning": "unknown state flag (on for all four decks in the dump)",
+   "seen": "state dump only"
+  },
+  {
+   "message": {
+    "kind": "note",
+    "channel": 3,
+    "number": 59,
+    "encoding": "button",
+    "verified": "measured"
+   },
+   "meaning": "unknown state flag (off in the dump)",
+   "seen": "state dump only"
+  },
+  {
+   "message": {
+    "kind": "note",
+    "channel": 3,
+    "number": 60,
+    "encoding": "button",
+    "verified": "measured"
+   },
+   "meaning": "unknown state flag: on for decks 1-2 and off for 3-4 in the dump (possibly 'deck selected')",
+   "seen": "state dump only"
+  },
+  {
+   "message": {
+    "kind": "note",
+    "channel": 3,
+    "number": 65,
+    "encoding": "button",
+    "verified": "measured"
+   },
+   "meaning": "unknown state flag (off in the dump)",
+   "seen": "state dump only"
+  },
+  {
+   "message": {
+    "kind": "note",
+    "channel": 4,
+    "number": 58,
+    "encoding": "button",
+    "verified": "measured"
+   },
+   "meaning": "unknown state flag (on for all four decks in the dump)",
+   "seen": "state dump only"
+  },
+  {
+   "message": {
+    "kind": "note",
+    "channel": 4,
+    "number": 59,
+    "encoding": "button",
+    "verified": "measured"
+   },
+   "meaning": "unknown state flag (off in the dump)",
+   "seen": "state dump only"
+  },
+  {
+   "message": {
+    "kind": "note",
+    "channel": 4,
+    "number": 60,
+    "encoding": "button",
+    "verified": "measured"
+   },
+   "meaning": "unknown state flag: on for decks 1-2 and off for 3-4 in the dump (possibly 'deck selected')",
+   "seen": "state dump only"
+  },
+  {
+   "message": {
+    "kind": "note",
+    "channel": 4,
+    "number": 65,
+    "encoding": "button",
+    "verified": "measured"
+   },
+   "meaning": "unknown state flag (off in the dump)",
+   "seen": "state dump only"
+  }
+ ],
+ "shift_key": [
+  {
+   "kind": "note",
+   "channel": 1,
+   "number": 63
+  },
+  {
+   "kind": "note",
+   "channel": 2,
+   "number": 63
+  }
+ ]
+}

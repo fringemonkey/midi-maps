@@ -1,0 +1,13 @@
+# midi-maps
+
+> Measured MIDI maps for hardware controllers: what each control actually sends (channel, note/CC, SHIFT message, LED feedback, encoding), recorded on real units with the raw logs, and checked against them in both directions. One JSON file per device, plus a generated Markdown page. CC0.
+
+## Devices
+
+- [Pioneer DJ DDJ-SR MIDI map](devices/pioneer-ddj-sr/README.md): human-readable page; data in devices/pioneer-ddj-sr/map.json
+
+## Format
+
+- [Schema](schema/device-map.schema.json): JSON Schema for every map.json
+- Channels are 1-16. `verified`: measured (in the raw logs), observed (seen, not logged), inferred (not seen).
+- A missing `shift` means not tested; `"same"` means tested and unchanged.

@@ -1,0 +1,102 @@
+{
+ "$schema": "https://json-schema.org/draft/2020-12/schema",
+ "$id": "https://raw.githubusercontent.com/fringemonkey/midi-maps/main/schema/device-map.schema.json",
+ "title": "MIDI device map",
+ "description": "What a MIDI controller actually sends and receives, measured on real hardware. One file per device model.",
+ "type": "object",
+ "required": ["schema_version", "device", "provenance", "conventions", "controls"],
+ "additionalProperties": false,
+ "properties": {
+  "$schema": {"type": "string"},
+  "schema_version": {"const": 1},
+  "device": {
+   "type": "object",
+   "required": ["manufacturer", "model"],
+   "additionalProperties": false,
+   "properties": {
+    "manufacturer": {"type": "string"},
+    "model": {"type": "string"},
+    "aliases": {"type": "array", "items": {"type": "string"}},
+    "category": {"type": "string"},
+    "usb": {"type": "object", "additionalProperties": {"type": "string"}}
+   }
+  },
+  "provenance": {
+   "type": "object",
+   "required": ["measured", "units_measured", "method"],
+   "additionalProperties": false,
+   "properties": {
+    "measured": {"type": "string", "pattern": "^\\d{4}-\\d{2}-\\d{2}$"},
+    "units_measured": {"type": "integer", "minimum": 1},
+    "host": {"type": "string"},
+    "firmware": {"type": "string"},
+    "method": {"type": "string"},
+    "captures": {"type": "string"}
+   }
+  },
+  "conventions": {"type": "object", "additionalProperties": {"type": "string"}},
+  "channel_layout": {"type": "object", "propertyNames": {"pattern": "^([1-9]|1[0-6])$"}, "additionalProperties": {"type": "string"}},
+  "shift_key": {"type": "array", "items": {"$ref": "#/$defs/message"}, "description": "the message(s) a SHIFT button sends; used to check SHIFT-layer values against the captures"},
+  "behaviors": {
+   "type": "array",
+   "items": {"type": "object", "required": ["topic", "text"], "additionalProperties": false,
+             "properties": {"topic": {"type": "string"}, "text": {"type": "string"}}}
+  },
+  "controls": {"type": "array", "items": {"$ref": "#/$defs/control"}},
+  "other_messages": {
+   "type": "array",
+   "description": "messages seen that belong to no single control (e.g. a state dump)",
+   "items": {"type": "object", "required": ["message", "meaning"], "additionalProperties": false,
+             "properties": {"message": {"$ref": "#/$defs/message"}, "meaning": {"type": "string"}, "seen": {"type": "string"}}}
+  },
+  "open_questions": {"type": "array", "items": {"type": "string"}}
+ },
+ "$defs": {
+  "message": {
+   "type": "object",
+   "required": ["kind", "channel", "number"],
+   "additionalProperties": false,
+   "properties": {
+    "kind": {"enum": ["note", "cc"]},
+    "channel": {"type": "integer", "minimum": 1, "maximum": 16, "description": "MIDI channel 1-16 (raw byte = channel - 1)"},
+    "number": {"type": "integer", "minimum": 0, "maximum": 127},
+    "encoding": {"enum": ["button", "absolute_7bit", "absolute_14bit", "relative_offset64", "relative_twos_complement"]},
+    "lsb": {"type": "integer", "minimum": 0, "maximum": 127, "description": "LSB CC for absolute_14bit (usually number + 32)"},
+    "layer": {"enum": ["normal", "shift"], "description": "alternates only: which SHIFT state this message belongs to"},
+    "when": {"type": "string", "description": "alternates only: when this message is sent instead"},
+    "verified": {"enum": ["measured", "observed", "inferred"],
+                 "description": "measured = in the raw captures in the stated SHIFT state; observed = seen on the unit, not logged; inferred = not seen"}
+   }
+  },
+  "control": {
+   "type": "object",
+   "required": ["id", "section", "label", "midi"],
+   "additionalProperties": false,
+   "properties": {
+    "id": {"type": "string", "pattern": "^[a-z0-9_]+$"},
+    "section": {"type": "string"},
+    "label": {"type": "string", "description": "as printed on the panel"},
+    "shift_label": {"type": "string", "description": "the panel's SHIFT label, when printed"},
+    "midi": {"oneOf": [{"$ref": "#/$defs/message"}, {"type": "null"}], "description": "null = no MIDI seen"},
+    "shift": {"oneOf": [{"$ref": "#/$defs/message"}, {"const": "same"}],
+              "description": "absent = not tested; \"same\" = tested, sends the same message; a message = what it sends with SHIFT held"},
+    "only_with_shift": {"type": "boolean", "description": "true = midi is only sent while SHIFT is held"},
+    "alternates": {"type": "array", "items": {"$ref": "#/$defs/message"}, "description": "other messages the same control can send (e.g. a second note group)"},
+    "led": {
+     "type": "object",
+     "required": ["feedback"],
+     "additionalProperties": false,
+     "properties": {
+      "feedback": {"enum": ["own_message", "other_message", "none_found"]},
+      "message": {"$ref": "#/$defs/message"},
+      "on_velocity": {"type": "integer", "minimum": 0, "maximum": 127},
+      "off_velocity": {"type": "integer", "minimum": 0, "maximum": 127},
+      "verified": {"enum": ["measured", "observed", "inferred"]},
+      "note": {"type": "string"}
+     }
+    },
+    "notes": {"type": "array", "items": {"type": "string"}}
+   }
+  }
+ }
+}
